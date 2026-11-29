@@ -1,0 +1,35 @@
+name: Modernization parity validation
+on:
+  push:
+    branches: [modernize-legacy-code]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and CLI tests
+        run: npm --prefix src/accounting test
+      - name: Install original compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol
+          cobc -V
+      - name: Compile original unchanged
+        run: cobc -x src/cobol/main.cob src/cobol/operations.cob src/cobol/data.cob -o /tmp/accountsystem
+      - name: Compare complete legacy and modern CLI outputs
+        run: |
+          set -euo pipefail
+          for sequence in '1\n2\n125.50\n1\n3\n25.50\n1\n3\n2000\n1\n9\n4\n' '3\n1000\n1\n3\n0\n1\n4\n' '1\n4\n'; do
+            printf '%b' "$sequence" | timeout 15 /tmp/accountsystem > /tmp/legacy.txt
+            printf '%b' "$sequence" | timeout 15 node src/accounting/index.js > /tmp/modern.txt
+            diff -u /tmp/legacy.txt /tmp/modern.txt
+          done
+          echo "Three complete CLI transcripts match."
