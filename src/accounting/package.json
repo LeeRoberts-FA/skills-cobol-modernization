@@ -1,0 +1,14 @@
+{
+  "name": "school-accounting-modernized",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Process-local legacy accounting parity exercise",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
