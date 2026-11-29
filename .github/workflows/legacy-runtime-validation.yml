@@ -1,0 +1,35 @@
+name: Legacy runtime validation
+on:
+  push:
+    branches: [modernize-legacy-code]
+    paths:
+      - '.github/workflows/legacy-runtime-validation.yml'
+      - 'src/cobol/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  characterize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GnuCOBOL in disposable runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol
+          cobc -V
+      - name: Compile original source unchanged
+        run: cobc -x src/cobol/main.cob src/cobol/operations.cob src/cobol/data.cob -o /tmp/accountsystem
+      - name: Observe original runtime behavior
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '1\n2\n125.50\n1\n3\n25.50\n1\n3\n2000\n1\n9\n4\n' | timeout 20 /tmp/accountsystem | tee /tmp/legacy-session.txt
+          printf '1\n4\n' | timeout 10 /tmp/accountsystem | tee /tmp/legacy-restart.txt
+          grep -F 'Exiting the program. Goodbye!' /tmp/legacy-session.txt
+          grep -F 'Insufficient funds for this debit.' /tmp/legacy-session.txt
+          grep -F 'Invalid choice, please select 1-4.' /tmp/legacy-session.txt
+      - name: Characterize exact and zero debit
+        run: |
+          printf '3\n1000\n1\n3\n0\n1\n4\n' | timeout 10 /tmp/accountsystem
